@@ -10,7 +10,7 @@ class DataSource extends \Lucinda\NoSQL\ServerDataSource implements \Lucinda\NoS
     /**
      * Gets default port specific to no-sql vendor.
      *
-     * @return integer
+     * @return integer Port used when the connection configuration omits a port
      */
     protected function getDefaultPort(): int
     {
@@ -20,7 +20,8 @@ class DataSource extends \Lucinda\NoSQL\ServerDataSource implements \Lucinda\NoS
     /**
      * Gets driver associated to data source
      *
-     * @return Driver
+     * @return Driver Selected NoSQL backend identifier used to construct the
+     * matching adapter
      */
     public function getDriver(): \Lucinda\NoSQL\Driver
     {

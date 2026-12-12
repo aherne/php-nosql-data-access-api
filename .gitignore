@@ -3,3 +3,4 @@ vendor
 .settings
 .buildpath
 .project
+/tests_support/runtime/

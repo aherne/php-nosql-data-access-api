@@ -2,7 +2,14 @@
     "name": "lucinda/nosql-data-access",
     "type": "library",
     "description": "API abstracting communication with NoSQL key-value store databases through a PDO-like structure",
-    "keywords": ["nosql","driver","redis","valkey","memcached","apcu"],
+    "keywords": [
+        "nosql",
+        "driver",
+        "redis",
+        "valkey",
+        "memcached",
+        "apcu"
+    ],
     "homepage": "https://github.com/aherne/php-nosql-data-access-api",
     "license": "MIT",
     "require": {
@@ -13,12 +20,13 @@
         "lucinda/unit-testing": "^2.0"
     },
     "autoload": {
-    	"psr-4": {
-        	"Lucinda\\NoSQL\\": "src/",
-        	"Lucinda\\NoSQL\\Vendor\\": "drivers/",
+        "psr-4": {
+            "Lucinda\\NoSQL\\": "src/",
+            "Lucinda\\NoSQL\\Vendor\\": "drivers/",
             "Test\\Lucinda\\NoSQL\\": "tests/",
-            "Test\\Lucinda\\NoSQL\\Vendor\\": "tests_drivers/"
-    	}
+            "Test\\Lucinda\\NoSQL\\Vendor\\": "tests/Vendor/",
+            "Test\\Lucinda\\NoSQL\\Support\\": "tests_support/"
+        }
     },
     "authors": [
         {

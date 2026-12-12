@@ -2,7 +2,7 @@
 
 namespace Test\Lucinda\NoSQL\Vendor\Redis;
 
-use Lucinda\NoSQL\ConnectionException;
+use Lucinda\NoSQL\Exceptions\ConnectionException;
 use Lucinda\UnitTest\Result;
 
 class DriverTest
@@ -14,11 +14,8 @@ class DriverTest
     {
         $dataSourceClassName = $this->getDataSourceClassName();
         $this->dataSource = new $dataSourceClassName(
-            \simplexml_load_string(
-                '
-            <server driver="'.$this->getDriverName().'" host="127.0.0.1"/>
-        '
-            )
+            (new \Test\Lucinda\NoSQL\Support\ServerConfiguration())
+                ->getServer($this->getDriverName())
         );
         $this->object = $this->dataSource->getDriver();
     }
@@ -63,19 +60,19 @@ class DriverTest
 
     public function get()
     {
-        return new Result($this->object->get("unit_test")==1);
+        return new Result($this->object->get("unit_test") == 1);
     }
 
 
     public function increment()
     {
-        return new Result($this->object->increment("unit_test")==2);
+        return new Result($this->object->increment("unit_test") == 2);
     }
 
 
     public function decrement()
     {
-        return new Result($this->object->decrement("unit_test")==1);
+        return new Result($this->object->decrement("unit_test") == 1);
     }
 
 
@@ -97,7 +94,9 @@ class DriverTest
     public function getDriver()
     {
         $nativeDriverClassName = $this->getNativeDriverClassName();
-        return new Result($this->object->getDriver() instanceof $nativeDriverClassName);
+        return new Result(
+            $this->object->getDriver() instanceof $nativeDriverClassName
+        );
     }
 
 

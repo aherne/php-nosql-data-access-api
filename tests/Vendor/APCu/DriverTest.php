@@ -30,19 +30,19 @@ class DriverTest
 
     public function get()
     {
-        return new Result($this->object->get("unit_test")==1);
+        return new Result($this->object->get("unit_test") == 1);
     }
 
 
     public function increment()
     {
-        return new Result($this->object->increment("unit_test")==2);
+        return new Result($this->object->increment("unit_test") == 2);
     }
 
 
     public function decrement()
     {
-        return new Result($this->object->decrement("unit_test")==1);
+        return new Result($this->object->decrement("unit_test") == 1);
     }
 
 

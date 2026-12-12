@@ -1,189 +1,164 @@
-# NoSQL Data Access API
+# Lucinda NoSQL Data Access
 
-Table of contents:
+Lucinda NoSQL Data Access provides a small key-value contract for Redis, Valkey,
+Memcached and APCu. Applications select a backend, connect when needed, and use
+the same entry operations through `Driver`.
 
-- [About](#about)
-- [Configuration](#configuration)
-- [Execution](#execution)
-- [Installation](#installation)
-- [Unit Tests](#unit-tests)
-- [Examples](#examples)
-- [Reference Guide](#reference-guide)
+Its goals are to:
 
-## About 
+- separate backend settings from key-value operations;
+- offer consistent entry, counter and expiration methods;
+- expose missing keys and backend failures through named exceptions.
 
-This API is a ultra light weight [Data Access Layer](https://en.wikipedia.org/wiki/Data_access_layer) that acts like an equivalent of [PDO](https://www.php.net/manual/en/book.pdo.php) for NoSQL [key-value databases](https://en.wikipedia.org/wiki/Key-value_database) (aka key-value stores). As a data access layer, its purpose is to to shield complexity of working with different NoSQL vendors and provide a simple as well as elegant interface for connecting and querying. At this time, following vendors are supported:
+## Basic input and output
 
-- **APCu**: an extremely fast database without persistence abilities, handled directly by PHP that uses only data store
-- **Memcached**: a very fast database with persistence abilities, requiring you to have MemCache server installed on your machine
-- **Redis**: a slightly slower database with persistence abilities and many extra features, requiring you to have Redis server installed on your machine
-- **Valkey**: a Redis-compatible database with persistence abilities and many extra features, requiring you to have Valkey server installed on your machine
+![Backend settings select a driver; key-value operations return values and
+counter results, or a named storage exception.](docs/diagrams/readme-flow.svg)
 
-![diagram](https://www.lucinda-framework.com/nosql-data-access-api.svg)
-
-The whole idea of working with NoSQL databases (vendors) is reduced to following steps:
-
-- **[configuration](#configuration)**: setting up an XML file where NoSQL vendors used by your site are configured per development environment
-- **[execution](#execution)**: using [Lucinda\NoSQL\Wrapper](https://github.com/aherne/php-nosql-data-access-api/blob/master/src/Wrapper.php) to read above XML based on development environment, compile [Lucinda\NoSQL\DataSource](https://github.com/aherne/php-nosql-data-access-api/blob/master/src/DataSource.php) object(s) storing connection information and inject them statically into [Lucinda\NoSQL\ConnectionFactory](#class-connectionfactory) class
-
-API is fully PSR-4 compliant, only requiring PHP8.1+ interpreter, SimpleXML extension and matching PHP extension/client for each vendor. To quickly see how it works, check:
-
-- **[installation](#installation)**: describes how to install API on your computer, in light of steps above
-- **[unit tests](#unit-tests)**: API has 100% Unit Test coverage, using [UnitTest API](https://github.com/aherne/unit-testing) instead of PHPUnit for greater flexibility
-- **[examples](#examples)**: shows a deep example of API functionality
-
-## Configuration
-
-To configure this API you must have a XML with a **nosql** tag inside and **server** children:
-
-```xml
-<nosql>
-    <server name="..." driver="..." {OPTIONS}/>
-    ...
-</nosql>
-```
-
-Where:
-
-- **nosql**: holds global connection information for NoSQL vendors used
-    - **server**: stores connection information about a single vendor via attributes:
-        - *name*: (optional) unique identifier. Required if multiple nosql vendors are used for same environment!
-        - *driver*: (mandatory) NoSQL vendor name. Supported values: apcu, memcached, redis, valkey
-        - {OPTIONS}: a list of extra attributes necessary to configure respective vendor identified by *driver* above:
-            - *host*: server host name (eg: 127.0.0.1), host name and port (eg: 127.0.0.1:1234) or list of host names and ports separated by commas (eg: 192.168.1.9:1234,192.168.1.10:4567). Required unless *driver* is APCu!
-            - *timeout*: (not recommended) time in seconds by which idle connection is automatically closed. Not supported if *driver* is APCu!
-            - *persistent*: (not recommended) whether or not connections should be persisted across sections (value can be: 0 or 1). Not supported if *driver* is APCu!
-
-Example:
-
-```xml
-<nosql>
-    <server driver="redis" host="127.0.0.1"/>
-</nosql>
-```
-
-## Execution
-
-Once you have completed step above, you need to run this in order to be able to connect and query database(s) later on:
-
-```php
-new Lucinda\NoSQL\Wrapper(simplexml_load_file(XML_FILE_NAME));
-```
-
-This will wrap each **server** tag found for current development environment into [Lucinda\NoSQL\DataSource](https://github.com/aherne/php-nosql-data-access-api/blob/master/src/DataSource.php) objects and inject them statically into [Lucinda\NoSQL\ConnectionFactory](#class-connectionfactory) class.
-
-Class above insures a single [Lucinda\NoSQL\Driver](#interface-driver) is reused per server throughout session (input-output request flow) duration when . If vendor associated is not embedded (APCu) and requires a server, same object also implements [Lucinda\NoSQL\Server](#interface-server), which can be used in connection management.
-
-There may be situations when abstraction provided by [Lucinda\NoSQL\Driver](#interface-driver) is not enough and you need to run *specific* operations known only to respective vendor. You can do so by extra **getDriver** method, available unless vendor is APCu:
-
-| Method | Arguments | Returns | Description |
-| --- | --- | --- | --- |
-| getDriver | void | [Redis](https://github.com/phpredis/phpredis#class-redis) | Gets access to redis native driver if data source is redis. |
-| getDriver | void | [Redis](https://github.com/phpredis/phpredis#class-redis) | Gets access to redis native driver if data source is valkey. |
-| getDriver | void | [Memcached](https://www.php.net/manual/en/book.memcached.php) | Gets access to memcached native driver if data source is memcached. |
+The application supplies connection settings and keys. A `Driver` performs
+operations on the selected store. Expiration, durability and sharing still
+depend on that store.
 
 ## Installation
 
-First choose a folder where API will be installed then write this command there using console:
-
-```console
+```sh
 composer require lucinda/nosql-data-access
 ```
 
-Then create a *configuration.xml* file holding configuration settings (see [configuration](#configuration) above) and a *index.php* file (see [initialization](#initialization) above) in project root with following code:
+Requires PHP 8.1 or newer, SimpleXML and the backend extension:
 
-```php
-require(__DIR__."/vendor/autoload.php");
-new Lucinda\NoSQL\Wrapper(simplexml_load_file("configuration.xml"), "local");
+| Backend | Extension | Scope |
+| --- | --- | --- |
+| Redis / Valkey | `redis` | Server-backed store |
+| Memcached | `memcached` | Volatile server-backed cache |
+| APCu | `apcu` | Shared cache within its PHP cache domain |
+
+APCu does not coordinate different application servers. CLI and web processes
+may use different cache domains; CLI caching must be enabled explicitly.
+
+## Configuration and ownership
+
+The optional `Wrapper` consumes a complete document containing `nosql/server`
+directly:
+
+```xml
+<application>
+    <nosql>
+        <server driver="redis" host="127.0.0.1" port="6379" />
+    </nosql>
+</application>
 ```
 
-Then you are able to query server, as in below example:
+Use `valkey`, `memcached` or `apcu` for the other drivers. Server-backed drivers
+read their supported host/port settings from the server element. Memcached can
+use comma-separated hosts. Do not assume password, TLS or database-selection
+attributes are supported; see the backend data-source implementations in
+[drivers](drivers).
+
+For explicit ownership, construct a data source and its driver:
 
 ```php
-$driver = Lucinda\NoSQL\ConnectionFactory::getInstance("");
-$driver->set("hello", "world");
+<?php
+
+require __DIR__ . '/vendor/autoload.php';
+
+use Lucinda\NoSQL\Vendor\Redis\DataSource;
+
+$settings = new SimpleXMLElement(
+    '<server driver="redis" host="127.0.0.1" port="6379" />'
+);
+$dataSource = new DataSource($settings);
+$driver = $dataSource->getDriver();
+$driver->connect($dataSource);
+
+$driver->set('example:greeting', 'Hello', 60);
+$value = $driver->get('example:greeting');
+$driver->disconnect();
 ```
 
-## Unit Tests
+`Wrapper($xml)` supports the existing `ConnectionFactory::getInstance($name)`
+lookup API. It takes one argument: environment selection belongs to the caller.
+A single server uses the empty lookup name; multiple servers need `name`
+attributes.
 
-For tests and examples, check following files/folders in API sources:
+The framework engine's `NoSqlDriverProvider` offers instance-owned driver and
+atomic-adapter lookup without changing this package's contract.
 
-- [test.php](https://github.com/aherne/php-nosql-data-access-api/blob/master/test.php): runs unit tests in console
-- [unit-tests.xml](https://github.com/aherne/php-nosql-data-access-api/blob/master/unit-tests.xml): sets up unit tests
-- [tests](https://github.com/aherne/php-nosql-data-access-api/tree/v3.0.0/tests): unit tests for classes from [src](https://github.com/aherne/php-nosql-data-access-api/tree/v3.0.0/src) folder
-- [tests_drivers](https://github.com/aherne/php-nosql-data-access-api/tree/v3.0.0/tests_drivers): unit tests for classes from [drivers](https://github.com/aherne/php-nosql-data-access-api/tree/v3.0.0/drivers) folder
+## Entry operations
 
-## Examples
+| Method | Result |
+| --- | --- |
+| `set($key, $value, $expiration = 0)` | Store a value; duration in seconds |
+| `contains($key)` | Whether the key exists |
+| `get($key)` | Stored value; throws when absent |
+| `increment($key, $offset = 1)` | Updated integer counter |
+| `decrement($key, $offset = 1)` | Updated integer counter |
+| `delete($key)` | Delete an entry; missing-key behavior is explicit |
+| `flush()` | Clear the selected backend's store |
 
-### Working With Shared Driver
+Initialize counters with an integer before changing them. Backend expiration
+limits still apply; a zero expiration requests no automatic expiration.
+`flush()` is store-wide, so tests must use an isolated backend rather than a
+shared application cache.
 
-Usage example:
+`Server` adds `connect(DataSource)` and `disconnect()` for server-backed
+drivers. Concrete Redis and Memcached drivers also expose their native driver;
+project persistence should use the framework executor boundary instead.
 
-```php
-$driver = Lucinda\NoSQL\ConnectionFactory::getInstance("");
-$driver->set("i", 1, 10); // sets key i as 1 for 10 seconds
-$driver->get("i"); // returns 1
-$driver->contains("i"); // returns true
-$driver->increment("i"); // returns 2
-$driver->decrement("i"); // returns 1
-$driver->delete("i"); // deletes key i from store
-$driver->flush(); // clears all value in store
+## Atomic framework integration
+
+This package's `Driver` contract does not define versioned conditional
+replacement. Single-use security state, session leases and throttling require
+the [framework engine's atomic adapters](../framework-engine/README.md). Those
+adapters own backend-specific operations; read/modify/write through `get()` and
+`set()` is not an atomic substitute.
+
+## Exceptions
+
+All package exceptions live under `Lucinda\NoSQL\Exceptions`.
+
+| Exception | Meaning |
+| --- | --- |
+| `ConfigurationException` | Missing settings, extension or unsupported backend |
+| `ConnectionException` | Driver lookup or connection failed |
+| `KeyNotFoundException` | A required key does not exist |
+| `OperationFailedException` | The backend rejected an operation |
+
+## Development
+
+Install Composer dependencies and run the complete driver suite with CLI APCu:
+
+```sh
+composer install
+php -d apc.enable_cli=1 test.php
 ```
 
-### Working With Native Driver
+With no endpoint settings, the runner starts disposable Redis and Memcached
+instances on private loopback ports. This requires `redis-server` and `memcached`
+on `PATH`, plus PHP's process functions. The runner verifies each child server's
+identity, restores its temporary XML changes and stops its servers on success or
+failure. Generated files stay in the ignored `tests_support/runtime/` folder.
 
-Usage example (assumes driver was redis):
+To use existing disposable instances instead, supply both host and port for
+each backend. For example:
 
-```php
-$driver = Lucinda\NoSQL\ConnectionFactory::getInstance("");
-$redisDriver = $driver->getDriver();
-if ($redisDriver->ping()) {
-    echo "Success!";
-}
+```sh
+PERSISTENCE_TEST_REDIS_HOST=127.0.0.1 \
+PERSISTENCE_TEST_REDIS_PORT=16379 \
+PERSISTENCE_TEST_MEMCACHED_HOST=127.0.0.1 \
+PERSISTENCE_TEST_MEMCACHED_PORT=11212 \
+php -d apc.enable_cli=1 test.php
 ```
 
-## Reference Guide
+Explicit endpoints must be disposable because driver scenarios flush their
+stores. A backend with neither setting gets an automatic server; supplying only
+its host or port is rejected. Redis also runs the Valkey compatibility scenarios.
 
-### Class ConnectionFactory
+Test classes mirror `src/` in `tests/`; documented helpers use
+`Test\Lucinda\NoSQL\Support` in `tests_support/`. Static configuration and
+fixtures belong to `tests_config/`, including
+[tests_config/unit-tests.xml](tests_config/unit-tests.xml).
 
-[Lucinda\NoSQL\ConnectionFactory](https://github.com/aherne/php-nosql-data-access-api/blob/master/src/ConnectionFactory.php) class insures a single [Lucinda\NoSQL\Driver](#interface-driver) is used per session and server name. Has following public static methods:
+## License
 
-| Method | Arguments | Returns | Description |
-| --- | --- | --- | --- |
-| static setDataSource | string $serverName, [Lucinda\NoSQL\DataSource](https://github.com/aherne/php-nosql-data-access-api/blob/master/src/DataSource.php) | void | Sets data source detected beforehand per value of *name* attribute @ **server** tag. Done automatically by API! |
-| static getInstance | string $serverName | [Lucinda\NoSQL\Driver](#interface-driver) | Gets driver from data source based on value of *name* attribute @ **server** tag, opens connection in case object implements [Lucinda\NoSQL\Server](https://github.com/aherne/php-nosql-data-access-api/blob/master/src/Server.php) and returns it for later querying.  Throws [Lucinda\NoSQL\ConnectionException](https://github.com/aherne/php-nosql-data-access-api/blob/master/src/ConnectionException.php) if connection fails! |
-
-^ if your application uses a single database server per environment and *name* attribute @ server XML tag isn't set, empty string must be used as server name!
-
-Usage example:
-
-```php
-$driver = Lucinda\NoSQL\ConnectionFactory::getInstance("myServer");
-$driver->get("hello"); // gets value of "hello" key from store
-```
-### Interface Server
-
-[Lucinda\NoSQL\Server](https://github.com/aherne/php-nosql-data-access-api/blob/master/src/Server.php) interface defines operations to manage connection to key-value store servers via following methods:
-
-| Method | Arguments | Returns | Description |
-| --- | --- | --- | --- |
-| connect | [Lucinda\NoSQL\DataSource](https://github.com/aherne/php-nosql-data-access-api/blob/master/src/DataSource.php) | void | Connects to database server based on matching vendor's data source. Throws [Lucinda\SQL\ConnectionException](https://github.com/aherne/php-nosql-data-access-api/blob/master/src/ConnectionException.php) if connection fails! |
-| disconnect | void | void | Closes connection to database server. |
-
-Above methods HANDLED BY API AUTOMATICALLY, so **to be used only in niche situations**!
-
-### Interface Driver
-
-[Lucinda\NoSQL\Driver](https://github.com/aherne/php-nosql-data-access-api/blob/master/src/Driver.php) interface defines operations to perform on key-value stores via following methods:
-
-| Method | Arguments | Returns | Description |
-| --- | --- | --- | --- |
-| set | string $key, $value, int $expiration=0 | void | Sets value in store by key, available for seconds defined by expiration (unless later is zero). |
-| get | string $key | mixed | Gets value from store by key. |
-| contains | string $key | bool | Checks if key exists in store. |
-| increment | string $key, int $offset = 1 | int | Increments value in store by existing key and offset, then returns it. Throws [Lucinda\NoSQL\KeyNotFoundException](https://github.com/aherne/php-nosql-data-access-api/blob/master/src/KeyNotFoundException.php) if key doesn't exist in store! |
-| decrement | string $key, int $offset = 1 | int | Decrements value in store by existing key and offset, then returns it. Throws [Lucinda\NoSQL\KeyNotFoundException](https://github.com/aherne/php-nosql-data-access-api/blob/master/src/KeyNotFoundException.php) if key doesn't exist in store! |
-| delete | string $key | void | Deletes value from store by existing key. Throws [Lucinda\NoSQL\KeyNotFoundException](https://github.com/aherne/php-nosql-data-access-api/blob/master/src/KeyNotFoundException.php) if key doesn't exist in store! |
-| flush | void | void | Clears all values in store. |
-
-If any of above operations fails due to server issues, a [Lucinda\NoSQL\OperationFailedException](https://github.com/aherne/php-nosql-data-access-api/blob/master/src/OperationFailedException.php) is thrown!
+MIT.

@@ -1,6 +1,6 @@
 <?php
 
-namespace Lucinda\NoSQL;
+namespace Lucinda\NoSQL\Exceptions;
 
 /**
  * Exception thrown when a set/delete is performed on a key that doesn't exist.

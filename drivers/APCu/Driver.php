@@ -2,8 +2,8 @@
 
 namespace Lucinda\NoSQL\Vendor\APCu;
 
-use Lucinda\NoSQL\OperationFailedException;
-use Lucinda\NoSQL\KeyNotFoundException;
+use Lucinda\NoSQL\Exceptions\OperationFailedException;
+use Lucinda\NoSQL\Exceptions\KeyNotFoundException;
 
 /**
  * Defines APCu implementation of nosql operations.
@@ -13,12 +13,13 @@ final class Driver implements \Lucinda\NoSQL\Driver
     /**
      * Sets value to store that will be accessible by key.
      *
-     * @param  string  $key        Key based on which value will be accessible.
-     * @param  mixed   $value      Value to store.
-     * @param  integer $expiration Time to live in seconds until expiration (0: never expires)
+     * @param string $key Key based on which value will be accessible.
+     * @param mixed $value Value to store.
+     * @param integer $expiration Time to live in seconds until expiration (0:
+     * never expires)
      * @throws OperationFailedException If operation didn't succeed.
      */
-    public function set(string $key, $value, int $expiration=0): void
+    public function set(string $key, $value, int $expiration = 0): void
     {
         $result = \apcu_store($key, $value, $expiration);
         if (!$result) {
@@ -29,8 +30,8 @@ final class Driver implements \Lucinda\NoSQL\Driver
     /**
      * Checks if key to access value from exists.
      *
-     * @param  string $key Key based on which value will be searched.
-     * @return boolean
+     * @param string $key Key based on which value will be searched.
+     * @return boolean Resolved contains produced by this driver
      */
     public function contains(string $key): bool
     {
@@ -48,7 +49,7 @@ final class Driver implements \Lucinda\NoSQL\Driver
     public function get(string $key): mixed
     {
         $result = \apcu_fetch($key);
-        if ($result===false) {
+        if ($result === false) {
             if (!\apcu_exists($key)) {
                 throw new KeyNotFoundException($key);
             } else {
@@ -61,15 +62,16 @@ final class Driver implements \Lucinda\NoSQL\Driver
     /**
      * Increments a counter by key.
      *
-     * @param  string  $key    Key based on which counter will be accessible from
-     * @param  integer $offset Incrementation step.
-     * @return integer Incremented value (value of offset if key originally did not exist)
+     * @param string $key Key based on which counter will be accessible from
+     * @param integer $offset Incrementation step.
+     * @return integer Incremented value (value of offset if key originally did
+     * not exist)
      * @throws OperationFailedException If operation didn't succeed.
      */
     public function increment(string $key, int $offset = 1): int
     {
         $result = \apcu_inc($key, $offset);
-        if ($result===false) {
+        if ($result === false) {
             throw new OperationFailedException();
         }
         return $result;
@@ -78,15 +80,16 @@ final class Driver implements \Lucinda\NoSQL\Driver
     /**
      * Decrements a counter by key.
      *
-     * @param  string  $key    Key based on which counter will be accessible from
-     * @param  integer $offset Decrementation step.
-     * @return integer Decremented value (value of offset if key originally did not exist)
+     * @param string $key Key based on which counter will be accessible from
+     * @param integer $offset Decrementation step.
+     * @return integer Decremented value (value of offset if key originally did
+     * not exist)
      * @throws OperationFailedException If operation didn't succeed.
      */
     public function decrement(string $key, int $offset = 1): int
     {
         $result = \apcu_dec($key, $offset);
-        if ($result===false) {
+        if ($result === false) {
             throw new OperationFailedException();
         }
         return $result;

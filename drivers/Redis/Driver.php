@@ -2,21 +2,23 @@
 
 namespace Lucinda\NoSQL\Vendor\Redis;
 
-use Lucinda\NoSQL\ConfigurationException;
-use Lucinda\NoSQL\ConnectionException;
-use Lucinda\NoSQL\OperationFailedException;
-use Lucinda\NoSQL\KeyNotFoundException;
+use Lucinda\NoSQL\Exceptions\ConfigurationException;
+use Lucinda\NoSQL\Exceptions\ConnectionException;
+use Lucinda\NoSQL\Exceptions\OperationFailedException;
+use Lucinda\NoSQL\Exceptions\KeyNotFoundException;
 use Lucinda\NoSQL\DataSource;
 use Lucinda\NoSQL\Vendor\Redis\DataSource as RedisDataSource;
 
 /**
  * Defines redis implementation of nosql operations.
  *
- * DOCS: https://github.com/nicolasff/phpredis/blob/master/README.markdown#connect-open
+ * DOCS: https://github.com/nicolasff/phpredis#connect-open
  */
 class Driver implements \Lucinda\NoSQL\Driver, \Lucinda\NoSQL\Server
 {
     /**
+     * Client connection retained for this operation
+     *
      * @var \Redis
      */
     private \Redis $connection;
@@ -24,7 +26,8 @@ class Driver implements \Lucinda\NoSQL\Driver, \Lucinda\NoSQL\Server
     /**
      * Connects to nosql provider
      *
-     * @param  RedisDataSource $dataSource
+     * @param RedisDataSource $dataSource Connection settings for the selected
+     * server
      * @throws ConfigurationException If developer misconfigures data source.
      * @throws ConnectionException If connection to database server fails.
      */
@@ -32,8 +35,10 @@ class Driver implements \Lucinda\NoSQL\Driver, \Lucinda\NoSQL\Server
     {
         $servers = $this->getServers($dataSource);
         $redis = null;
-        if (sizeof($servers)>1) {
-            throw new ConfigurationException("Redis driver currently supports only one host");
+        if (sizeof($servers) > 1) {
+            throw new ConfigurationException(
+                "Redis driver currently supports only one host"
+            );
         }
 
         try {
@@ -41,12 +46,20 @@ class Driver implements \Lucinda\NoSQL\Driver, \Lucinda\NoSQL\Server
             $host = key($servers);
             $redis = new \Redis();
             if ($dataSource->isPersistent()) {
-                $result = $redis->pconnect($host, $port, (float) $dataSource->getTimeout());
+                $result = $redis->pconnect(
+                    $host,
+                    $port,
+                    (float) $dataSource->getTimeout()
+                );
                 if (!$result) {
                     throw new ConnectionException();
                 }
             } else {
-                $result = $redis->connect($host, $port, (float) $dataSource->getTimeout());
+                $result = $redis->connect(
+                    $host,
+                    $port,
+                    (float) $dataSource->getTimeout()
+                );
                 if (!$result) {
                     throw new ConnectionException();
                 }
@@ -61,9 +74,12 @@ class Driver implements \Lucinda\NoSQL\Driver, \Lucinda\NoSQL\Server
     /**
      * Gets servers to connect to
      *
-     * @param  RedisDataSource $dataSource
-     * @return array<string,int>
-     * @throws ConfigurationException
+     * @param RedisDataSource $dataSource Connection settings for the selected
+     * server
+     * @return array<string, int> Server definitions available for named
+     * connection selection
+     * @throws ConfigurationException If required settings or dependencies are
+     * missing or invalid
      */
     private function getServers(DataSource $dataSource): array
     {
@@ -82,29 +98,36 @@ class Driver implements \Lucinda\NoSQL\Driver, \Lucinda\NoSQL\Server
     /**
      * Sets value to store that will be accessible by key.
      *
-     * @param  string  $key        Key based on which value will be accessible.
-     * @param  mixed   $value      Value to store.
-     * @param  integer $expiration Time to live in seconds until expiration (0: never expires)
+     * @param string $key Key based on which value will be accessible.
+     * @param mixed $value Value to store.
+     * @param integer $expiration Time to live in seconds until expiration (0:
+     * never expires)
      * @throws OperationFailedException If operation didn't succeed.
      */
-    public function set(string $key, $value, int $expiration=0): void
+    public function set(string $key, $value, int $expiration = 0): void
     {
         $result = null;
-        if ($expiration==0) {
+        if ($expiration == 0) {
             $result = $this->connection->set($key, $value);
         } else {
-            $result = $this->connection->set($key, $value, ["EX" => $expiration]);
+            $result = $this->connection->set(
+                $key,
+                $value,
+                ["EX" => $expiration]
+            );
         }
         if (!$result) {
-            throw new OperationFailedException($this->connection->getLastError());
+            throw new OperationFailedException(
+                $this->connection->getLastError()
+            );
         }
     }
 
     /**
      * Checks if key to access value from exists.
      *
-     * @param  string $key Key based on which value will be searched.
-     * @return boolean
+     * @param string $key Key based on which value will be searched.
+     * @return boolean Resolved contains produced by this driver
      */
     public function contains(string $key): bool
     {
@@ -126,7 +149,9 @@ class Driver implements \Lucinda\NoSQL\Driver, \Lucinda\NoSQL\Server
             if (!$this->connection->exists($key)) {
                 throw new KeyNotFoundException($key);
             } else {
-                throw new OperationFailedException($this->connection->getLastError());
+                throw new OperationFailedException(
+                    $this->connection->getLastError()
+                );
             }
         }
         return $result;
@@ -135,22 +160,24 @@ class Driver implements \Lucinda\NoSQL\Driver, \Lucinda\NoSQL\Server
     /**
      * Increments a counter by key.
      *
-     * @param  string  $key    Key based on which counter will be accessible from
-     * @param  integer $offset Incrementation step.
+     * @param string $key Key based on which counter will be accessible from
+     * @param integer $offset Incrementation step.
      * @return integer Incremented value
      * @throws OperationFailedException If operation didn't succeed.
      */
-    public function increment(string $key, int $offset=1): int
+    public function increment(string $key, int $offset = 1): int
     {
         $result = null;
-        if ($offset==1) {
+        if ($offset == 1) {
             $result = $this->connection->incr($key);
         } else {
             $result = $this->connection->incrBy($key, $offset);
         }
-        if ($result===false) {
+        if ($result === false) {
             // driver automatically creates not found key as "0"
-            throw new OperationFailedException($this->connection->getLastError());
+            throw new OperationFailedException(
+                $this->connection->getLastError()
+            );
         }
         return $result;
     }
@@ -158,22 +185,24 @@ class Driver implements \Lucinda\NoSQL\Driver, \Lucinda\NoSQL\Server
     /**
      * Decrements a counter by key.
      *
-     * @param  string  $key    Key based on which counter will be accessible from
-     * @param  integer $offset Decrementation step.
+     * @param string $key Key based on which counter will be accessible from
+     * @param integer $offset Decrementation step.
      * @return integer Decremented value
      * @throws OperationFailedException If operation didn't succeed.
      */
-    public function decrement(string $key, int $offset=1): int
+    public function decrement(string $key, int $offset = 1): int
     {
         $result = null;
-        if ($offset==1) {
+        if ($offset == 1) {
             $result = $this->connection->decr($key);
         } else {
             $result = $this->connection->decrBy($key, $offset);
         }
-        if ($result===false) {
+        if ($result === false) {
             // driver automatically creates not found key as "-1"
-            throw new OperationFailedException($this->connection->getLastError());
+            throw new OperationFailedException(
+                $this->connection->getLastError()
+            );
         }
         return $result;
     }
@@ -192,7 +221,9 @@ class Driver implements \Lucinda\NoSQL\Driver, \Lucinda\NoSQL\Server
             if (!$this->connection->exists($key)) {
                 throw new KeyNotFoundException($key);
             } else {
-                throw new OperationFailedException($this->connection->getLastError());
+                throw new OperationFailedException(
+                    $this->connection->getLastError()
+                );
             }
         }
     }
@@ -206,14 +237,16 @@ class Driver implements \Lucinda\NoSQL\Driver, \Lucinda\NoSQL\Server
     {
         $result = $this->connection->flushAll();
         if (!$result) {
-            throw new OperationFailedException($this->connection->getLastError());
+            throw new OperationFailedException(
+                $this->connection->getLastError()
+            );
         }
     }
 
     /**
      * Gets a pointer to native wrapped object for advanced operations.
      *
-     * @return \Redis
+     * @return \Redis Client connection retained for this operation
      */
     public function getDriver()
     {

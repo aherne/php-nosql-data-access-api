@@ -2,7 +2,7 @@
 
 namespace Test\Lucinda\NoSQL\Vendor\Memcached;
 
-use Lucinda\NoSQL\ConnectionException;
+use Lucinda\NoSQL\Exceptions\ConnectionException;
 use Lucinda\UnitTest\Result;
 
 class DriverTest
@@ -13,11 +13,8 @@ class DriverTest
     public function __construct()
     {
         $this->dataSource = new \Lucinda\NoSQL\Vendor\Memcached\DataSource(
-            \simplexml_load_string(
-                '
-            <server driver="memcached" host="127.0.0.1"/>
-        '
-            )
+            (new \Test\Lucinda\NoSQL\Support\ServerConfiguration())
+                ->getServer("memcached")
         );
         $this->object = $this->dataSource->getDriver();
     }
@@ -47,19 +44,19 @@ class DriverTest
 
     public function get()
     {
-        return new Result($this->object->get("unit_test")==1);
+        return new Result($this->object->get("unit_test") == 1);
     }
 
 
     public function increment()
     {
-        return new Result($this->object->increment("unit_test")==2);
+        return new Result($this->object->increment("unit_test") == 2);
     }
 
 
     public function decrement()
     {
-        return new Result($this->object->decrement("unit_test")==1);
+        return new Result($this->object->decrement("unit_test") == 1);
     }
 
 

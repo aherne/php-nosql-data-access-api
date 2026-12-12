@@ -10,7 +10,8 @@ interface DataSource
     /**
      * Gets driver associated to data source
      *
-     * @return Driver
+     * @return Driver Selected NoSQL backend identifier used to construct the
+     * matching adapter
      */
     public function getDriver(): Driver;
 }

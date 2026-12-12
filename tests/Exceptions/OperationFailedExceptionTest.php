@@ -1,6 +1,6 @@
 <?php
 
-namespace Test\Lucinda\NoSQL;
+namespace Test\Lucinda\NoSQL\Exceptions;
 
 class OperationFailedExceptionTest
 {

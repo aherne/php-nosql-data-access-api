@@ -4,7 +4,7 @@
     <unit_tests>
         <unit_test>
             <sources path="drivers" namespace="Lucinda\NoSQL\Vendor\"/>
-            <tests path="tests_drivers" namespace="Test\Lucinda\NoSQL\Vendor\"/>
+            <tests path="tests/Vendor" namespace="Test\Lucinda\NoSQL\Vendor\"/>
         </unit_test>
         <unit_test>
             <sources path="src" namespace="Lucinda\NoSQL\"/>
